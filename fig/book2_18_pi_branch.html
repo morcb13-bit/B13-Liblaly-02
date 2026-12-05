@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>図1：円周率はフィボナッチの片岸から枝分かれする</title>
+<style>
+body{margin:0;background:#fbfaf6;color:#222;font-family:"Hiragino Sans","Noto Sans JP",sans-serif}
+.w{max-width:760px;margin:0 auto;padding:14px}
+h1{font-size:17px;margin:4px 0 10px}
+canvas{width:100%;background:#fff;border:1px solid #ddd;border-radius:6px;display:block}
+.ctl{display:flex;gap:8px;align-items:center;margin:8px 0;flex-wrap:wrap;font-size:13px}
+button{font-size:13px;padding:5px 12px;border:1px solid #bbb;background:#fff;border-radius:4px;cursor:pointer}
+.mono{font-family:Menlo,Consolas,monospace;font-size:13px}
+p{font-size:13.5px;line-height:1.7;margin:6px 0}
+.g{color:#b8860b;font-weight:bold}.b{color:#2a6fb0;font-weight:bold}
+</style></head><body><div class="w">
+<h1>図1：円周率はフィボナッチの片岸から枝分かれする</h1>
+<canvas id="c" width="1440" height="800"></canvas>
+<div class="ctl">
+<button id="prev">◀ 一段戻る</button><button id="next">一段進む ▶</button><button id="auto">自動</button>
+<span class="mono" id="info"></span>
+</div>
+<p>45°（一周 3120 番地の 390 番地）の扇から始めます。<span class="g">金</span>は残渣の残る岸 2, 5, 13, 34, … の角 a(k) を足し上げた途中和、<span class="b">青</span>は 45° までの残りです。一段進むごとに、青い残りはちょうど次の着地する岸 3, 8, 21, 55, … の角になり、その角はまた「金の一枚＋青の残り」に割れます。</p>
+<p>上は実際の角度で描いた扇です。残りは一段ごとに約 2.618 分の 1（φ² 分の 1）になるので、すぐに線のように細くなります。下の帯は、45° を横一列に伸ばし、残りの部分を一段ごとに φ² 倍に拡大して描いています。拡大しても同じ形が繰り返し現れます。番地の表示は、上の桁から 390, 0, 0, … へ一つずつ決まっていきます（数値は ch18_pi_branch.py の [計算]）。</p>
+<p>足し上げをどこまで続けても、青の残りは 0 になりません。残りがすべての段で 0 にならないまま、金の足し上げは 1/8 周に寄っていきます。1/8 周を角の大きさ（ラジアン）で測ると π/4 なので、金の足し上げを 4 倍すると π になります。</p>
+<script>
+// [計算] ch18_pi_branch.py Q2・Q5 の番地（一周3120、平衡展開4桁）
+const KEEP=[2,5,13,34,89,233,610,1597,4181,10946,28657,75025];
+const LAND=[3,8,21,55,144,377,987,2584,6765,17711,46368,121393];
+const PART=["(230, 719, -50, -1423)","(328, 780, -1379, -848)","(366, 1161, -1402, 815)","(381, -86, 1294, -612)",
+"(387, -1399, 932, 721)","(389, -989, -1500, 141)","(389, 1550, 988, 1007)","(390, -600, 1355, -70)",
+"(390, -229, -43, 531)","(390, -87, -1483, -1360)","(390, -33, -1287, -1486)","(390, -13, 741, 23)"];
+// 描画用の角（観察者側の読み：浮動小数は絵を描くためだけに使う）
+const ang=k=>Math.atan(1/k);
+const Q=Math.PI/4;
+const cv=document.getElementById('c'),x=cv.getContext('2d');
+let step=0,timer=null;
+function part(n){let s=0;for(let i=0;i<=n;i++)s+=ang(KEEP[i]);return s;}
+function draw(){
+ const W=cv.width,H=cv.height;x.clearRect(0,0,W,H);
+ // 上：扇（実際の角度）
+ const cx=110,cy=520,R=470;
+ x.lineWidth=2;x.strokeStyle='#999';
+ x.beginPath();x.moveTo(cx,cy);x.lineTo(cx+R+40,cy);x.stroke();
+ x.beginPath();x.moveTo(cx,cy);x.lineTo(cx+(R+40)*Math.cos(Q),cy-(R+40)*Math.sin(Q));x.stroke();
+ let a0=0;
+ for(let i=0;i<=step;i++){
+  const a1=a0+ang(KEEP[i]);
+  x.beginPath();x.moveTo(cx,cy);x.arc(cx,cy,R,-a1,-a0);x.closePath();
+  x.fillStyle=i===step?'rgba(218,165,32,0.85)':'rgba(218,165,32,0.45)';x.fill();
+  x.strokeStyle='#fff';x.lineWidth=1.5;x.stroke();a0=a1;
+ }
+ x.beginPath();x.moveTo(cx,cy);x.arc(cx,cy,R,-Q,-a0);x.closePath();x.fillStyle='rgba(42,111,176,0.8)';x.fill();
+ x.fillStyle='#333';x.font='26px sans-serif';
+ x.fillText('45° = (390)₃₁₂₀',cx+R*Math.cos(Q)+20,cy-R*Math.sin(Q)-10);
+ x.fillText('0°',cx+R+50,cy+8);
+ // 右上：番地
+ x.font='bold 28px sans-serif';x.fillStyle='#b8860b';
+ x.fillText('a(2)+a(5)+…+a('+KEEP[step]+')',700,90);
+ x.font='28px Menlo,monospace';x.fillStyle='#222';x.fillText('= '+PART[step]+'₃₁₂₀',700,135);
+ x.font='bold 28px sans-serif';x.fillStyle='#2a6fb0';
+ x.fillText('残り = a('+LAND[step]+')',700,195);
+ x.font='24px sans-serif';x.fillStyle='#555';
+ x.fillText('段 '+(step+1)+' / '+KEEP.length,700,240);
+ // 下：帯（残りを φ² 倍ずつ拡大）
+ const bx=60,bw=W-120,by=640,bh=90;
+ const rem=Q-part(step);
+ // 表示窓：[Q - span, Q]、span は残りの 2.618 倍を表示
+ const span=Math.min(Q,rem*2.618*2.618);
+ const lo=Q-span,X=v=>bx+bw*(v-lo)/span;
+ x.fillStyle='#f0ede4';x.fillRect(bx,by,bw,bh);
+ let s=0;
+ for(let i=0;i<=step;i++){
+  const t=s+ang(KEEP[i]);
+  const l=Math.max(X(s),bx),r=X(t);
+  if(r>bx){x.fillStyle=i===step?'rgba(218,165,32,0.9)':'rgba(218,165,32,0.5)';x.fillRect(l,by,r-l,bh);
+   x.strokeStyle='#fff';x.lineWidth=2;x.strokeRect(l,by,r-l,bh);}
+  s=t;
+ }
+ x.fillStyle='rgba(42,111,176,0.85)';x.fillRect(X(s),by,X(Q)-X(s),bh);
+ x.fillStyle='#333';x.font='22px sans-serif';
+ x.fillText(step===0?'0°':'…',bx,by+bh+34);
+ x.fillText('45°',bx+bw-40,by+bh+34);
+ x.fillStyle='#555';
+ x.fillText('帯の拡大：残りの φ⁴ 倍の幅を表示（一段ごとに φ² 倍に拡大）',bx,by-16);
+ document.getElementById('info').textContent='金 '+PART[step]+'₃₁₂₀　青 a('+LAND[step]+')';
+}
+document.getElementById('next').onclick=()=>{if(step<KEEP.length-1){step++;draw();}};
+document.getElementById('prev').onclick=()=>{if(step>0){step--;draw();}};
+document.getElementById('auto').onclick=()=>{
+ if(timer){clearInterval(timer);timer=null;return;}
+ timer=setInterval(()=>{step=(step+1)%KEEP.length;draw();},1400);
+};
+draw();
+</script></div></body></html>

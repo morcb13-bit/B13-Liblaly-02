@@ -1,0 +1,60 @@
+<!DOCTYPE html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>図1：足し算だけのリュカ＝レーマー ── 上の桁を折り返して足す</title>
+<style>body{margin:0;background:#f7f5f0;color:#222;font-family:"Hiragino Sans","Noto Sans JP",sans-serif}
+.wrap{max-width:940px;margin:0 auto;padding:16px}h1{font-size:20px;margin:6px 0 10px}
+canvas{display:block;width:100%;height:auto;background:#fffdf8;border:1px solid #ddd6c8;border-radius:6px}
+.ctl{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:10px 0;font-size:14px}
+.ctl button{padding:4px 10px;border:1px solid #999;background:#fff;border-radius:4px;cursor:pointer}
+.ctl button.on{background:#2a8a5a;color:#fff;border-color:#2a8a5a}
+.ex{font-size:14px;line-height:1.8}</style></head><body><div class="wrap">
+<h1>図1：足し算だけのリュカ＝レーマー ── 上の桁を折り返して足す</h1>
+<canvas id="c" width="900" height="520"></canvas>
+<div class="ctl"><button id="pp">一時停止</button><span>p ＝</span><span id="ps"></span><label>速さ <input id="sp" type="range" min="1" max="30" value="6"></label><span id="st"></span></div>
+<div class="ex">
+<p>M ＝ 2ᵖ − 1 は、2 進数で書くと 1 が p 個並んだ数です。リュカ＝レーマーの判定では、s ＝ 4 から始めて「s を二乗して 2 を引く」を p−2 回くり返し、最後に M で割った余りが 0 なら M は素数です。</p>
+<p>二乗は「2 倍と足し算」だけでできます。二乗した数は 2p 桁になります。M で割った余りは、上の p 桁（赤）を下の p 桁（青）に重ねて足すだけで取れます（2ᵖ が M で割って 1 余るため）。割り算は一度も使いません。</p>
+<p>p ＝ 7, 13, 17, 19, 31 では最後に 0 になり、M は素数です。p ＝ 11, 23, 29 では 0 になりません（2047 ＝ 23 × 89、8388607 ＝ 47 × 178481）。数は第17章の検定（ch17_bigprime.py）の S1 と同じ手順です。</p>
+</div>
+<script>
+const c=document.getElementById('c'),x=c.getContext('2d');
+const PS=[7,11,13,17,19,23,29,31];
+let P=13,M,s,k,phase,run=true,acc=0,sq,hi,lo,sum;
+const ps=document.getElementById('ps');
+PS.forEach(p=>{const b=document.createElement('button');b.textContent=p;b.onclick=()=>{P=p;reset();[...ps.children].forEach(e=>e.classList.toggle('on',+e.textContent===P));};ps.appendChild(b);});
+document.getElementById('pp').onclick=e=>{run=!run;e.target.textContent=run?'一時停止':'再生';};
+function reset(){M=(1n<<BigInt(P))-1n;s=4n;k=0;phase=0;sq=0n;hi=0n;lo=0n;sum=0n;[...ps.children].forEach(e=>e.classList.toggle('on',+e.textContent===P));}
+function mulAdd(a,b){let r=0n;while(b>0n){if(b&1n)r+=a;a+=a;b>>=1n;}return r;}
+function step(){
+ if(k>=P-2){phase=9;return;}
+ if(phase===0){sq=mulAdd(s,s);hi=sq>>BigInt(P);lo=sq&M;phase=1;}
+ else if(phase===1){sum=hi+lo;while(sum>M)sum=(sum&M)+(sum>>BigInt(P));if(sum===M)sum=0n;phase=2;}
+ else{s=sum>=2n?sum-2n:sum+M-2n;k++;phase=0;}
+}
+function bits(v,n){const b=[];for(let i=n-1;i>=0;i--)b.push(Number((v>>BigInt(i))&1n));return b;}
+function row(v,n,y,col,label,x0){const w=Math.min(24,760/n);x.fillStyle='#555';x.font='14px sans-serif';x.textAlign='right';x.fillText(label,x0-10,y+w*0.7);
+ bits(v,n).forEach((b,i)=>{x.fillStyle=b?col:'#eee';x.fillRect(x0+i*w,y,w-2,w-2);});}
+function draw(){
+ x.clearRect(0,0,900,520);
+ const w=Math.min(24,760/P),X0=860-P*w;
+ x.textAlign='left';x.font='16px sans-serif';x.fillStyle='#333';
+ x.fillText('M = 2^'+P+' − 1 = '+M.toString(),20,32);
+ x.fillText('段 '+k+' / '+(P-2),20,58);
+ if(phase===9){
+  const prime=s===0n;x.font='bold 22px sans-serif';x.fillStyle=prime?'#2a8a5a':'#c33';
+  x.fillText(prime?'最後の余り 0 ── M は素数':'最後の余り '+s.toString()+' ── M は素数ではない',20,120);
+  row(s,P,170,'#2a8a5a','最後の s',X0);
+ }else{
+  row(s,P,100,'#555','いまの s',X0);
+  if(phase>=1){row(hi,P,170,'#c33','二乗の上の p 桁',X0);row(lo,P,170+w+8,'#3366cc','二乗の下の p 桁',X0);
+   x.fillStyle='#777';x.font='13px sans-serif';x.textAlign='left';x.fillText('二乗は「2 倍と足し算」だけで作る（'+(2*P)+' 桁）',20,160);}
+  if(phase===2){row(sum,P,170+2*(w+8)+16,'#2a8a5a','重ねて足す',X0);
+   x.fillStyle='#777';x.font='13px sans-serif';x.textAlign='left';x.fillText('次に 2 を引いて、新しい s にする',20,170+3*(w+8)+40);}
+ }
+ x.textAlign='left';x.font='14px sans-serif';x.fillStyle='#555';
+ x.fillText('s（10 進）= '+(phase===9?s:s).toString().slice(0,40)+(s.toString().length>40?'…':''),20,470);
+ x.fillText('M が素数になる p（≤ 607）：2, 3, 5, 7, 13, 17, 19, 31, 61, 89, 107, 127, 521, 607',20,496);
+ document.getElementById('st').textContent='p = '+P;
+}
+reset();
+function loop(){if(run){acc+=+document.getElementById('sp').value;if(acc>=90){acc=0;if(phase===9){reset();}else step();}}draw();requestAnimationFrame(loop);}
+loop();
+</script></div></body></html>

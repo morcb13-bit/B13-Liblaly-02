@@ -1,0 +1,60 @@
+<!DOCTYPE html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>図2：±1 の位置だけを試す ── F(p) の素因数を探す</title>
+<style>body{margin:0;background:#f7f5f0;color:#222;font-family:"Hiragino Sans","Noto Sans JP",sans-serif}
+.wrap{max-width:940px;margin:0 auto;padding:16px}h1{font-size:20px;margin:6px 0 10px}
+canvas{display:block;width:100%;height:auto;background:#fffdf8;border:1px solid #ddd6c8;border-radius:6px}
+.ctl{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:10px 0;font-size:14px}
+.ctl button{padding:4px 10px;border:1px solid #999;background:#fff;border-radius:4px;cursor:pointer}
+.ctl button.on{background:#2a8a5a;color:#fff;border-color:#2a8a5a}
+.ex{font-size:14px;line-height:1.8}</style></head><body><div class="wrap">
+<h1>図2：±1 の位置だけを試す ── F(p) の素因数を探す</h1>
+<canvas id="c" width="900" height="640"></canvas>
+<div class="ctl"><button id="pp">一時停止</button><span>p ＝</span><span id="ps"></span><span id="st"></span></div>
+<div class="ex">
+<p>数 0, 1, 2, … を p 個ずつの行に折り返して並べました（左端の列が p の倍数）。F(p) の素因数を探すのに試すのは、緑の枠の位置だけです。p で割って 1 余る列（左から 2 列目）のうち 5 で割って ±1 余る数と、p で割って −1 余る列（右端）のうち 5 で割って ±2 余る数です（第15章の 15.4）。灰色の点は、試さずに飛ばす数です。</p>
+<p>上から順に試していくと、赤い玉の位置で F(p) が割り切れます。絞らない試し割りでは √F(p) までのすべての数を試しますが、この絞り方ではおよそ 1/p で済みます。p ＝ 83 では、17 桁の F(83) が素数であることを、約 380 万個の候補だけで確かめました（第17章の S2）。</p>
+</div>
+<script>
+const c=document.getElementById('c'),x=c.getContext('2d');
+const PS=[19,31,37,41];
+const FAC={19:[37,113],31:[557,2417],37:[73,149,2221],41:[2789,59369]};
+const FIB={19:4181n,31:1346269n,37:24157817n,41:165580141n};
+let P=31,run=true,acc=0,cur=0;
+const ps=document.getElementById('ps');
+PS.forEach(p=>{const b=document.createElement('button');b.textContent=p;b.onclick=()=>{P=p;cur=0;mark();};ps.appendChild(b);});
+function mark(){[...ps.children].forEach(e=>e.classList.toggle('on',+e.textContent===P));}
+document.getElementById('pp').onclick=e=>{run=!run;e.target.textContent=run?'一時停止':'再生';};
+function isqrt(n){let r=BigInt(Math.floor(Math.sqrt(Number(n))));while(r*r>n)r--;while((r+1n)*(r+1n)<=n)r++;return Number(r);}
+function cand(q,p){const r5=q%5;const split=(r5===1||r5===4);return q%p===(split?1:p-1);}
+function draw(){
+ x.clearRect(0,0,900,640);
+ const F=FIB[P],lim=isqrt(F);
+ const rows=Math.floor(lim/P)+1;
+ const cw=Math.min(18,820/P),ch=Math.max(1.2,Math.min(18,560/rows));
+ const X0=40,Y0=60;
+ const fac=FAC[P];
+ let nc=0,shown=0;
+ for(let q=1;q<=lim;q++){
+  const i=q%P,j=Math.floor(q/P);
+  const px=X0+i*cw,py=Y0+j*ch;
+  const isC=q>5&&cand(q,P);
+  if(isC)nc++;
+  if(q>cur)continue;
+  shown++;
+  if(isC){x.strokeStyle='#2a8a5a';x.lineWidth=ch>4?1.5:0.8;x.strokeRect(px+0.5,py+0.2,cw-1,Math.max(ch-0.4,0.8));}
+  else if(ch>3){x.fillStyle='#ddd';x.beginPath();x.arc(px+cw/2,py+ch/2,Math.min(cw,ch)*0.12,0,7);x.fill();}
+  if(fac.includes(q)){x.fillStyle='#c33';x.beginPath();x.arc(px+cw/2,py+ch/2,Math.max(4,Math.min(cw,ch)*0.45),0,7);x.fill();}
+ }
+ x.textAlign='left';x.font='15px sans-serif';x.fillStyle='#333';
+ x.fillText('F('+P+') = '+F.toString()+'　√F(p) ≈ '+lim,20,28);
+ x.fillStyle='#2a8a5a';x.fillText('試す候補 '+nc+' 個 ／ すべての数 '+lim+' 個',20,48);
+ const found=fac.filter(q=>q<=cur&&q<=lim);
+ let msg=found.length?('見つけた素因数 '+found.join(' × ')):'';
+ if(cur>=lim){let r=F;found.forEach(q=>{r=r/BigInt(q);});msg=(found.length?found.join(' × ')+' × ':'')+r.toString()+(found.length?'（残りは素数）':'（F(p) は素数）');}
+ x.fillStyle='#c33';x.textAlign='right';x.fillText(msg,880,48);
+ document.getElementById('st').textContent='p = '+P;
+ return lim;
+}
+mark();
+function loop(){const lim=draw();if(run){acc++;const speed=Math.max(1,Math.ceil(lim/300));cur+=speed;if(cur>lim+speed*120)cur=0;}requestAnimationFrame(loop);}
+loop();
+</script></div></body></html>

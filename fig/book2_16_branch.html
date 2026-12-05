@@ -1,0 +1,69 @@
+<!DOCTYPE html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>図1：魔法数は積み重ねから一辺だけ枝分かれする</title>
+<style>body{margin:0;background:#f7f5f0;color:#222;font-family:"Hiragino Sans","Noto Sans JP",sans-serif}
+.wrap{max-width:940px;margin:0 auto;padding:16px}h1{font-size:20px;margin:6px 0 10px}
+canvas{display:block;width:100%;height:auto;background:#fffdf8;border:1px solid #ddd6c8;border-radius:6px}
+.ctl{display:flex;gap:16px;align-items:center;flex-wrap:wrap;margin:10px 0;font-size:14px}
+.ctl button{padding:4px 12px;border:1px solid #999;background:#fff;border-radius:4px;cursor:pointer}
+.ex{font-size:14px;line-height:1.8}</style></head><body><div class="wrap">
+<h1>図1：魔法数は積み重ねから一辺だけ枝分かれする</h1>
+<canvas id="c" width="900" height="560"></canvas>
+<div class="ctl"><button id="pp">一時停止</button><button id="md">足し方：一辺</button><label>速さ <input id="sp" type="range" min="1" max="30" value="5"></label><span id="st"></span></div>
+<div class="ex">
+<p>正四面体の積み重ねを、層ごとの三角形に分けて横に並べました。n 層目の三角形には三角数 n(n+1)/2 個の点があり、その一辺には n 個の点があります。一つの点に席を二つ置きます。</p>
+<p>辺が 0・1・2（1 点、2 の累乗）の間は、層を全部詰めます。席は 2・8・20 です。辺が初めて 2 の累乗でなくなる辺 3（4 層目）からは、その前の層まで詰めた積み重ねに、次の層の一辺（緑の点）だけを足します。席は 28・50・82・126 で、魔法数の列と一致し、その次は 184 になります。</p>
+<p>「足し方」を押すと対照に切り替わります。次の層を全部足すと 40・70・112、頂点 1 点だけを足すと 22・42・72 で、どちらも魔法数になりません。</p>
+<p>数は第16章の検定（ch16_branch.py）の整数の結果です。</p>
+</div>
+<script>
+const c=document.getElementById('c'),x=c.getContext('2d');
+const MAGIC=[2,8,20,28,50,82,126];
+const T=k=>k*(k+1)*(k+2)/6;
+let run=true,mode=0,acc=0,shown=1;
+const MODES=['一辺','層を全部','頂点 1 点'];
+document.getElementById('pp').onclick=e=>{run=!run;e.target.textContent=run?'一時停止':'再生';};
+document.getElementById('md').onclick=e=>{mode=(mode+1)%3;shown=1;acc=0;e.target.textContent='足し方：'+MODES[mode];};
+function extra(n){return mode===0?n:mode===1?n*(n+1)/2:1;}
+function seats(n){if(n<=3)return 2*T(n);return 2*T(n-1)+2*extra(n);}
+function inExtra(n,i,j){ // n 層目の三角形の点 (i 行, j 列) が足す点か
+ if(mode===1)return true; if(mode===2)return i===0&&j===0;
+ return j===0; // 一辺：各行の左端
+}
+const NL=8;
+function draw(){
+ x.clearRect(0,0,900,560);
+ const sp=12,R=4.6;
+ let X0=20;
+ for(let n=1;n<=NL;n++){
+  const w=(n-1)*sp+20, top=70;
+  const visible=n<=shown;
+  // 層の三角形の点
+  for(let i=0;i<n;i++)for(let j=0;j<=i;j++){
+   const px=X0+10+(j-i/2)*sp+(n-1)*sp/2, py=top+30+i*sp*0.87*1.0;
+   let st='empty';
+   if(visible){ if(n<=3)st='full'; else if(n<shown)st='full'; else st=inExtra(n,i,j)?'extra':'empty'; }
+   if(n>=4&&n===shown)st=inExtra(n,i,j)?'extra':'empty';
+   if(n>=4&&n<shown)st='full';
+   x.beginPath();x.arc(px,py,R,0,7);
+   if(st==='full'){x.fillStyle='#c9a227';x.fill();}
+   else if(st==='extra'){x.fillStyle='#2a8a5a';x.fill();}
+   else{x.strokeStyle=visible?'#bbb':'#e6e1d6';x.stroke();}
+  }
+  x.fillStyle=visible?'#333':'#bbb';x.font='13px sans-serif';x.textAlign='center';
+  x.fillText(n+' 層',X0+10+(n-1)*sp/2,top+14);
+  x.fillText('辺 '+(n-1),X0+10+(n-1)*sp/2,top+30+n*sp*0.87+18);
+  X0+=w+14;
+ }
+ // 席の列
+ x.textAlign='left';x.font='15px sans-serif';
+ x.fillStyle='#333';x.fillText('足し方：'+(mode===0?'次の層の一辺だけ':mode===1?'次の層を全部（対照）':'頂点 1 点だけ（対照）'),20,300);
+ const L=[];for(let n=1;n<=NL;n++)L.push(seats(n));
+ L.forEach((v,i)=>{const on=i<shown;const m=MAGIC.includes(v);x.fillStyle=on?(m?'#2a8a5a':'#c33'):'#ccc';x.font='bold 22px sans-serif';x.fillText(v,30+i*100,350);
+  x.font='12px sans-serif';x.fillStyle=on?'#777':'#ccc';x.fillText(i<3?'詰める':'＋'+(mode===0?'一辺':mode===1?'層':'頂点'),30+i*100,372);});
+ x.font='14px sans-serif';x.fillStyle='#777';x.fillText('魔法数（知識）2・8・20・28・50・82・126',20,420);
+ x.fillStyle='#c9a227';x.fillText('● 詰めた点',20,460);x.fillStyle='#2a8a5a';x.fillText('● 足した点',130,460);x.fillStyle='#999';x.fillText('○ まだの点',240,460);
+ x.fillStyle='#555';x.fillText('辺 3 は 2 の累乗でない最初の辺：ここから枝分かれ',20,500);
+ document.getElementById('st').textContent='席 '+L[shown-1];
+}
+function loop(){if(run){acc+=+document.getElementById('sp').value;if(acc>=300){acc=0;shown=shown%NL+1;}}draw();requestAnimationFrame(loop);}
+loop();
+</script></div></body></html>

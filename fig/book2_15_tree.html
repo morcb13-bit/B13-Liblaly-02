@@ -1,0 +1,64 @@
+<!DOCTYPE html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>図1：素数はフィボナッチから枝分かれする ── 毎段生まれる新しい枝</title>
+<style>body{margin:0;background:#f7f5f0;color:#222;font-family:"Hiragino Sans","Noto Sans JP",sans-serif}
+.wrap{max-width:940px;margin:0 auto;padding:16px}h1{font-size:20px;margin:6px 0 10px}
+canvas{display:block;width:100%;height:auto;background:#fffdf8;border:1px solid #ddd6c8;border-radius:6px}
+.ctl{display:flex;gap:16px;align-items:center;flex-wrap:wrap;margin:10px 0;font-size:14px}
+.ctl button{padding:4px 12px;border:1px solid #999;background:#fff;border-radius:4px;cursor:pointer}
+.ex{font-size:14px;line-height:1.8}</style></head><body><div class="wrap">
+<h1>図1：素数はフィボナッチから枝分かれする ── 毎段生まれる新しい枝</h1>
+<canvas id="c" width="900" height="700"></canvas>
+<div class="ctl"><button id="pp">一時停止</button><button id="rs">はじめから</button><label>速さ <input id="sp" type="range" min="1" max="30" value="6"></label><span id="st"></span></div>
+<div class="ex">
+<p>真ん中の幹は、フィボナッチ数 F(n) を下から一段ずつ積んだものです。各段で、F(n) の素因数のうち、それより前のどの段にも出ていない新しい素数を枝として描きました。左の緑の枝は 5 で割って ±1 余る素数（p−1 の側）、右の青の枝は ±2 余る素数（p＋1 の側）、5 だけは真ん中に出ます。</p>
+<p>新しい枝が出ない段は、n ＝ 1, 2, 6, 12 の四つだけです。ほかのすべての段で、新しい素数が一つ以上生まれます。n 段目に生まれた素数 q（5 を除く）は、どれも n で割って ±1 余り、＋1 か −1 かは q を 5 で割った余りで決まります。枝の先の小さな数字は、q を n で割った余り（＋1 か −1）です。</p>
+<p>素数はフィボナッチ数そのものではなく、フィボナッチ数を一段ずつ作る過程から、毎段新しい枝として生えます。数は第15章の検定（ch15_branch.py）の整数の結果です。</p>
+</div>
+<script>
+const c=document.getElementById('c'),x=c.getContext('2d');
+const N=36;
+const F=[0,1];for(let i=2;i<=N;i++)F.push(F[i-1]+F[i-2]);
+function fac(m){const f=[];for(let q=2;q*q<=m;q++){if(m%q===0){f.push(q);while(m%q===0)m=m/q;}}if(m>1)f.push(m);return f;}
+const rows=[];const seen=new Set();
+for(let n=1;n<=N;n++){const fs=F[n]>1?fac(F[n]):[];const nw=fs.filter(q=>!seen.has(q));fs.forEach(q=>seen.add(q));rows.push({n,v:F[n],nw});}
+let run=true,acc=0,shown=1;
+document.getElementById('pp').onclick=e=>{run=!run;e.target.textContent=run?'一時停止':'再生';};
+document.getElementById('rs').onclick=()=>{shown=1;acc=0;};
+const CX=450,Y0=670,DY=17.5;
+function draw(){
+ x.clearRect(0,0,900,700);
+ // 幹
+ x.strokeStyle='#8a6a3a';x.lineWidth=6;x.beginPath();x.moveTo(CX,Y0+10);x.lineTo(CX,Y0-DY*(Math.min(shown,N)-1)-6);x.stroke();x.lineWidth=1;
+ for(let i=0;i<Math.min(shown,N);i++){const r=rows[i],y=Y0-DY*i;
+  const empty=r.nw.length===0;
+  x.fillStyle=empty?'#c33':'#8a6a3a';x.beginPath();x.arc(CX,y,empty?5:3.5,0,7);x.fill();
+  x.font='11px sans-serif';x.textAlign='center';x.fillStyle=empty?'#c33':'#999';x.fillText(r.n,CX+(i%2?-0:0),y+3.5+(empty?0:0));
+  let L=0,R=0;
+  r.nw.forEach(q=>{
+   const side=q===5?0:((q%5===1||q%5===4)?-1:1);
+   const k=side<0?L++:side>0?R++:0;
+   const len=40+Math.min(String(q).length,10)*12+k*95;
+   const ex=CX+side*len, ey=y-6;
+   const col=side<0?'#2a8a5a':side>0?'#3366cc':'#a8861c';
+   x.strokeStyle=col;x.lineWidth=2;x.beginPath();x.moveTo(CX,y);x.quadraticCurveTo(CX+side*len*0.5,y-2,ex,ey);x.stroke();x.lineWidth=1;
+   x.fillStyle=col;x.font='bold 12px sans-serif';x.textAlign=side<0?'right':side>0?'left':'center';
+   const rr=q%r.n, tag=q===5?'':(rr===1?'+1':'−1');
+   if(side===0){x.fillText('5',CX+16,y-2);}
+   else{x.fillText(String(q),ex+(side<0?-4:4),ey+4);
+    const w=x.measureText(String(q)).width;
+    if(tag){x.font='10px sans-serif';x.fillStyle='#777';x.textAlign=side<0?'right':'left';x.fillText(tag,ex+side*(10+w),ey+4);}}
+  });
+ }
+ x.textAlign='left';x.font='14px sans-serif';
+ x.fillStyle='#2a8a5a';x.fillText('━ 5 で割って ±1 余る素数（p−1 の側）',20,30);
+ x.fillStyle='#3366cc';x.fillText('━ 5 で割って ±2 余る素数（p＋1 の側）',20,52);
+ x.fillStyle='#c33';x.fillText('● 新しい枝が出ない段：1, 2, 6, 12',20,74);
+ x.fillStyle='#777';x.fillText('枝の先：q を n で割った余り',20,96);
+ const r=rows[Math.min(shown,N)-1];
+ x.textAlign='right';x.fillStyle='#333';x.font='15px sans-serif';
+ x.fillText('F('+r.n+') = '+r.v,880,30);
+ x.fillText('新しい素数 '+(r.nw.length?r.nw.join(', '):'なし'),880,52);
+ document.getElementById('st').textContent='n = '+r.n;
+}
+function loop(){if(run){acc+=+document.getElementById('sp').value;if(acc>=120){acc=0;shown=shown<N?shown+1:N;}}draw();requestAnimationFrame(loop);}
+loop();
+</script></div></body></html>
